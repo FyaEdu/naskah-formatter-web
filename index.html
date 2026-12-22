@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Format naskah buku</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#eee);--mut:light-dark(#555,#aaa);--pl:light-dark(#d8d8d4,#2c2c2a);--acc:#ffe600}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:32px 20px 60px}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0 0 8px;font-weight:700}
+p.lead{color:var(--mut);margin:0 0 28px;max-width:62ch}
+.grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px}
+@media(max-width:800px){.grid{grid-template-columns:minmax(0,1fr)}}
+#drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:260px;border:2px dashed var(--ink);background:var(--pl);padding:24px;text-align:center;cursor:pointer}
+#drop.on{background:var(--acc);color:#111}
+#drop b{font-size:22px}
+#fname{font-weight:700;word-break:break-all}
+label{display:block;font-weight:500;margin:16px 0 6px}
+textarea{width:100%;min-height:80px;font:16px/1.4 inherit;padding:10px;border:1px solid var(--mut);background:var(--bg);color:var(--ink)}
+.cek{display:flex;gap:10px;align-items:flex-start;font-weight:400}
+.cek input{width:22px;height:22px;margin-top:2px}
+button,a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border:0;background:var(--ink);color:var(--bg);font:700 16px inherit;cursor:pointer;text-decoration:none;margin-top:18px}
+button:disabled{opacity:.4;cursor:default}
+a.btn{background:var(--acc);color:#111}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.aturan{border-top:6px solid var(--ink);padding-top:12px}
+.aturan ul{margin:0;padding-left:18px;color:var(--mut)}
+#hasil{margin-top:32px;border-top:6px solid var(--ink);padding-top:16px;display:none}
+#hasil h2{font-size:26px;margin:0 0 12px}
+.angka{display:flex;flex-wrap:wrap;gap:28px;margin:8px 0 18px}
+.angka div{font-size:14px;color:var(--mut)}
+.angka strong{display:block;font-size:38px;line-height:1;color:var(--ink)}
+.warn{background:var(--acc);color:#111;padding:10px 14px;margin:8px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{background:var(--pl);padding:3px 9px;font-style:italic}
+.chips small{font-style:normal;color:var(--mut)}
+ol{padding-left:20px}
+#err{color:#c00;font-weight:700}
+</style>
+<meta name="claude:search" content="Alat untuk merapikan naskah buku dalam format Word (.docx) menjadi naskah siap cetak: ukuran 15,5 x 23 cm, Times New Roman, judul bab, subbab dan anak subbab, istilah asing miring, daftar pustaka. Pengguna mengunggah naskah mentah lalu mengunduh hasilnya.">
+</head>
+<body>
+<main>
+<h1>Format naskah buku</h1>
+<p class="lead">Unggah naskah mentah (.docx). Hasilnya .docx baru yang sudah mengikuti ketentuan naskah siap cetak. File tidak dikirim ke mana pun; semua diproses di browser ini.</p>
+
+<div class="grid">
+  <section>
+    <input type="file" id="file" accept=".docx" hidden>
+    <div id="drop" tabindex="0" role="button" aria-label="Pilih atau seret file naskah .docx">
+      <b>Seret naskah .docx ke sini</b>
+      <span>atau klik untuk memilih file</span>
+      <span id="fname"></span>
+    </div>
+    <label class="cek"><input type="checkbox" id="gabung" checked> Gabungkan daftar pustaka tiap bab menjadi satu di akhir buku (urut abjad, duplikat dibuang)</label>
+    <label for="tambahan">Istilah asing tambahan yang harus dimiringkan (satu per baris)</label>
+    <textarea id="tambahan" placeholder="contoh:&#10;teach-back&#10;health literacy"></textarea>
+    <label for="kecuali">Kata yang jangan dimiringkan (satu per baris)</label>
+    <textarea id="kecuali" placeholder="contoh:&#10;poster"></textarea>
+    <button id="go" disabled>Format naskah</button>
+    <span id="dl"></span>
+    <p id="err"></p>
+  </section>
+  <section class="aturan">
+    <b>Yang diterapkan</b>
+    <ul>
+      <li>Kertas 15,5 × 23 cm, margin 2 cm semua sisi</li>
+      <li>Times New Roman, teks hitam</li>
+      <li>Paragraf justify, indentasi baris pertama 1,27 cm, spasi 1,5, jarak 0 pt</li>
+      <li>Judul bab: “Bab N: Judul”, 24 pt tebal, Heading 1, halaman baru</li>
+      <li>Subbab: “N.n Judul”, 16 pt tebal, Heading 2, justify</li>
+      <li>Anak subbab: “N.n.n Judul”, 12 pt tebal, bukan heading, justify</li>
+      <li>Huruf kapital judul disesuaikan (kata tugas seperti <i>dan, di, yang</i> huruf kecil; akronim tetap)</li>
+      <li>Nomor bab, subbab, anak subbab diurutkan ulang; pola “A.” / “1.” diubah ke angka</li>
+      <li>Istilah asing dimiringkan; <code>*teks*</code> diubah jadi miring</li>
+      <li>Gambar diperkecil agar muat 11,5 cm dan diletakkan di tengah; gambar mengambang dijadikan sebaris</li>
+      <li>Tabel dipusatkan, dimuatkan ke lebar halaman, isi 10 pt spasi 1</li>
+      <li>Keterangan gambar/tabel 10 pt tebal di tengah, sumber 10 pt</li>
+      <li>Halaman depan (sampul, identitas buku, hak cipta) tidak diubah</li>
+    </ul>
+  </section>
+</div>
+
+<section id="hasil" aria-live="polite"></section>
+</main>
+
+<script src="jszip.min.js"></script>
+<script src="formatter.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const lines = id => $(id).value.split('\n').map(s => s.trim()).filter(Boolean);
+  let file = null;
+  try { for (const id of ['tambahan', 'kecuali']) $(id).value = localStorage.getItem('fn-' + id) || ''; const g = localStorage.getItem('fn-gabung'); if (g) $('gabung').checked = g === '1'; } catch (e) {}
+  const simpan = () => { try { localStorage.setItem('fn-tambahan', $('tambahan').value); localStorage.setItem('fn-kecuali', $('kecuali').value); localStorage.setItem('fn-gabung', $('gabung').checked ? '1' : '0'); } catch (e) {} };
+
+  function pilih(f) {
+    if (!f) return;
+    if (!/\.docx$/i.test(f.name)) { $('err').textContent = 'File harus .docx (Word). File .doc lama: buka di Word lalu Simpan Sebagai .docx.'; return; }
+    file = f; $('err').textContent = ''; $('fname').textContent = f.name; $('go').disabled = false; $('dl').innerHTML = '';
+  }
+  const drop = $('drop');
+  drop.onclick = () => $('file').click();
+  drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } };
+  $('file').onchange = e => pilih(e.target.files[0]);
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add('on'); };
+  drop.ondragleave = () => drop.classList.remove('on');
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove('on'); pilih(e.dataTransfer.files[0]); };
+
+  $('go').onclick = async () => {
+    simpan(); $('go').disabled = true; $('go').textContent = 'Memproses…'; $('err').textContent = '';
+    try {
+      const buf = await file.arrayBuffer();
+      const { out, lap } = await formatNaskah(buf, { gabungPustaka: $('gabung').checked, tambahan: lines('tambahan'), kecuali: lines('kecuali') }, { JSZip, DOMParser, XMLSerializer });
+      const nama = file.name.replace(/\.docx$/i, '') + ' - FORMAT.docx';
+      const url = URL.createObjectURL(out);
+      $('dl').innerHTML = `<a class="btn" href="${url}" download="${esc(nama)}">Unduh hasil</a>`;
+      tampil(lap, nama);
+    } catch (e) {
+      console.error(e); $('err').textContent = 'Gagal memproses: ' + e.message + '. Pastikan file bisa dibuka di Word.';
+    }
+    $('go').disabled = false; $('go').textContent = 'Format naskah';
+  };
+
+  function tampil(l, nama) {
+    const h = $('hasil'); h.style.display = 'block';
+    h.innerHTML = `<h2>Hasil: ${esc(nama)}</h2>
+      <div class="angka">
+        <div><strong>${l.bab.length}</strong>bab</div><div><strong>${l.subbab}</strong>subbab</div><div><strong>${l.anak}</strong>anak subbab</div>
+        <div><strong>${l.gambar}</strong>gambar</div><div><strong>${l.tabel}</strong>tabel</div>
+        ${l.pustaka != null ? `<div><strong>${l.pustaka}</strong>entri pustaka${l.pustakaDuplikat ? ` (${l.pustakaDuplikat} duplikat dibuang)` : ''}</div>` : ''}
+      </div>
+      ${l.peringatan.map(w => `<div class="warn">Perlu dicek: ${esc(w)}</div>`).join('')}
+      <b>Urutan bab</b><ol>${l.bab.map(b => `<li>${esc(b)}</li>`).join('')}</ol>
+      <b>Istilah yang dimiringkan otomatis</b>
+      <p style="margin:4px 0 8px;color:var(--mut)">Kalau ada yang salah, tulis di kotak “jangan dimiringkan”, lalu format ulang.</p>
+      <div class="chips">${l.asing.length ? l.asing.map(([k, n]) => `<span>${esc(k)} <small>×${n}</small></span>`).join('') : '<small>Tidak ada</small>'}</div>
+      <p style="color:var(--mut)">Setelah dibuka di Word, pilih “Ya” saat diminta memperbarui kolom agar daftar isi terisi.</p>`;
+    h.scrollIntoView({ behavior: 'smooth' });
+  }
+}
+</script>
+</body>
+</html>

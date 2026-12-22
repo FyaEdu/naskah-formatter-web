@@ -1,0 +1,4 @@
+# Naskah klien jangan ikut ter-push
+*.docx
+*.doc
+*.pdf
