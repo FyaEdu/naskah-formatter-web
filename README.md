@@ -4,7 +4,7 @@ Web sederhana untuk merapikan naskah buku (.docx) menjadi naskah siap cetak/ISBN
 
 ## Cara pakai
 
-Buka `index.html` di browser (klik dua kali), seret file .docx, klik **Format naskah**, lalu **Unduh hasil**.
+Buka `index.html` di browser (klik dua kali), seret satu atau beberapa file .docx sekaligus, klik **Format naskah**, lalu unduh tiap hasil atau **Unduh semua (.zip)**.
 `formatter.js` dan `jszip.min.js` harus satu folder dengan `index.html`.
 
 Bisa juga dipasang di GitHub Pages: Settings → Pages → Deploy from branch → `main` / root.

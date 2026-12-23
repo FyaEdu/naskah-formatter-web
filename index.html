@@ -40,20 +40,26 @@ a.btn{background:var(--acc);color:#111}
 .chips small{font-style:normal;color:var(--mut)}
 ol{padding-left:20px}
 #err{color:#c00;font-weight:700}
+#fname{display:flex;flex-direction:column;gap:2px}
+.file{border-top:2px solid var(--ink);padding:12px 0}
+.file summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:12px;min-height:44px}
+.file summary b{font-size:18px;flex:1 1 260px}
+.file a.btn{margin-top:0}
+.file .gagal{color:#c00;font-weight:700}
 </style>
 <meta name="claude:search" content="Alat untuk merapikan naskah buku dalam format Word (.docx) menjadi naskah siap cetak: ukuran 15,5 x 23 cm, Times New Roman, judul bab, subbab dan anak subbab, istilah asing miring, daftar pustaka. Pengguna mengunggah naskah mentah lalu mengunduh hasilnya.">
 </head>
 <body>
 <main>
 <h1>Format naskah buku</h1>
-<p class="lead">Unggah naskah mentah (.docx). Hasilnya .docx baru yang sudah mengikuti ketentuan naskah siap cetak. File tidak dikirim ke mana pun; semua diproses di browser ini.</p>
+<p class="lead">Unggah satu atau beberapa naskah mentah (.docx) sekaligus. Hasilnya .docx baru yang sudah mengikuti ketentuan naskah siap cetak. File tidak dikirim ke mana pun; semua diproses di browser ini.</p>
 
 <div class="grid">
   <section>
-    <input type="file" id="file" accept=".docx" hidden>
-    <div id="drop" tabindex="0" role="button" aria-label="Pilih atau seret file naskah .docx">
+    <input type="file" id="file" accept=".docx" multiple hidden>
+    <div id="drop" tabindex="0" role="button" aria-label="Pilih atau seret satu atau beberapa file naskah .docx">
       <b>Seret naskah .docx ke sini</b>
-      <span>atau klik untuk memilih file</span>
+      <span>atau klik untuk memilih file (bisa beberapa sekaligus)</span>
       <span id="fname"></span>
     </div>
     <label class="cek"><input type="checkbox" id="gabung" checked> Gabungkan daftar pustaka tiap bab menjadi satu di akhir buku (urut abjad, duplikat dibuang)</label>
@@ -95,42 +101,54 @@ ol{padding-left:20px}
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const lines = id => $(id).value.split('\n').map(s => s.trim()).filter(Boolean);
-  let file = null;
+  let files = [], urls = [];
   try { for (const id of ['tambahan', 'kecuali']) $(id).value = localStorage.getItem('fn-' + id) || ''; const g = localStorage.getItem('fn-gabung'); if (g) $('gabung').checked = g === '1'; } catch (e) {}
   const simpan = () => { try { localStorage.setItem('fn-tambahan', $('tambahan').value); localStorage.setItem('fn-kecuali', $('kecuali').value); localStorage.setItem('fn-gabung', $('gabung').checked ? '1' : '0'); } catch (e) {} };
 
-  function pilih(f) {
-    if (!f) return;
-    if (!/\.docx$/i.test(f.name)) { $('err').textContent = 'File harus .docx (Word). File .doc lama: buka di Word lalu Simpan Sebagai .docx.'; return; }
-    file = f; $('err').textContent = ''; $('fname').textContent = f.name; $('go').disabled = false; $('dl').innerHTML = '';
+  function pilih(list) {
+    const all = Array.from(list || []); if (!all.length) return;
+    const ok = all.filter(f => /\.docx$/i.test(f.name)), tolak = all.filter(f => !/\.docx$/i.test(f.name));
+    $('err').textContent = tolak.length ? `Dilewati (bukan .docx): ${tolak.map(f => f.name).join(', ')}. File .doc lama: buka di Word lalu Simpan Sebagai .docx.` : '';
+    files = ok; $('dl').innerHTML = '';
+    $('fname').innerHTML = files.map(f => `<span>${esc(f.name)}</span>`).join('');
+    $('go').disabled = !files.length;
+    $('go').textContent = files.length > 1 ? `Format ${files.length} naskah` : 'Format naskah';
   }
   const drop = $('drop');
   drop.onclick = () => $('file').click();
   drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } };
-  $('file').onchange = e => pilih(e.target.files[0]);
+  $('file').onchange = e => { pilih(e.target.files); e.target.value = ''; };
   drop.ondragover = e => { e.preventDefault(); drop.classList.add('on'); };
   drop.ondragleave = () => drop.classList.remove('on');
-  drop.ondrop = e => { e.preventDefault(); drop.classList.remove('on'); pilih(e.dataTransfer.files[0]); };
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove('on'); pilih(e.dataTransfer.files); };
 
   $('go').onclick = async () => {
-    simpan(); $('go').disabled = true; $('go').textContent = 'Memproses…'; $('err').textContent = '';
-    try {
-      const buf = await file.arrayBuffer();
-      const { out, lap } = await formatNaskah(buf, { gabungPustaka: $('gabung').checked, tambahan: lines('tambahan'), kecuali: lines('kecuali') }, { JSZip, DOMParser, XMLSerializer });
-      const nama = file.name.replace(/\.docx$/i, '') + ' - FORMAT.docx';
-      const url = URL.createObjectURL(out);
-      $('dl').innerHTML = `<a class="btn" href="${url}" download="${esc(nama)}">Unduh hasil</a>`;
-      tampil(lap, nama);
-    } catch (e) {
-      console.error(e); $('err').textContent = 'Gagal memproses: ' + e.message + '. Pastikan file bisa dibuka di Word.';
+    simpan(); $('go').disabled = true; $('err').textContent = ''; $('dl').innerHTML = '';
+    urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
+    const opsi = { gabungPustaka: $('gabung').checked, tambahan: lines('tambahan'), kecuali: lines('kecuali') };
+    const hasil = [];
+    for (const [i, f] of files.entries()) {      // satu per satu, supaya naskah besar tidak memakan memori bersamaan
+      $('go').textContent = `Memproses ${i + 1} dari ${files.length}…`;
+      const nama = f.name.replace(/\.docx$/i, '') + ' - FORMAT.docx';
+      try {
+        const { out, lap } = await formatNaskah(await f.arrayBuffer(), opsi, { JSZip, DOMParser, XMLSerializer });
+        hasil.push({ nama, out, lap });
+      } catch (e) {
+        console.error(e); hasil.push({ nama: f.name, gagal: e.message });
+      }
     }
-    $('go').disabled = false; $('go').textContent = 'Format naskah';
+    const jadi = hasil.filter(h => h.out);
+    if (jadi.length > 1) {
+      const z = new JSZip(); for (const h of jadi) z.file(h.nama, h.out);
+      const u = URL.createObjectURL(await z.generateAsync({ type: 'blob' })); urls.push(u);
+      $('dl').innerHTML = `<a class="btn" href="${u}" download="naskah-format.zip">Unduh semua (.zip)</a>`;
+    }
+    tampil(hasil);
+    $('go').disabled = false; $('go').textContent = files.length > 1 ? `Format ${files.length} naskah` : 'Format naskah';
   };
 
-  function tampil(l, nama) {
-    const h = $('hasil'); h.style.display = 'block';
-    h.innerHTML = `<h2>Hasil: ${esc(nama)}</h2>
-      <div class="angka">
+  function laporan(l) {
+    return `<div class="angka">
         <div><strong>${l.bab.length}</strong>bab</div><div><strong>${l.subbab}</strong>subbab</div><div><strong>${l.anak}</strong>anak subbab</div>
         <div><strong>${l.gambar}</strong>gambar</div><div><strong>${l.tabel}</strong>tabel</div>
         ${l.pustaka != null ? `<div><strong>${l.pustaka}</strong>entri pustaka${l.pustakaDuplikat ? ` (${l.pustakaDuplikat} duplikat dibuang)` : ''}</div>` : ''}
@@ -138,9 +156,21 @@ ol{padding-left:20px}
       ${l.peringatan.map(w => `<div class="warn">Perlu dicek: ${esc(w)}</div>`).join('')}
       <b>Urutan bab</b><ol>${l.bab.map(b => `<li>${esc(b)}</li>`).join('')}</ol>
       <b>Istilah yang dimiringkan otomatis</b>
-      <p style="margin:4px 0 8px;color:var(--mut)">Kalau ada yang salah, tulis di kotak “jangan dimiringkan”, lalu format ulang.</p>
-      <div class="chips">${l.asing.length ? l.asing.map(([k, n]) => `<span>${esc(k)} <small>×${n}</small></span>`).join('') : '<small>Tidak ada</small>'}</div>
-      <p style="color:var(--mut)">Setelah dibuka di Word, pilih “Ya” saat diminta memperbarui kolom agar daftar isi terisi.</p>`;
+      <div class="chips" style="margin-top:6px">${l.asing.length ? l.asing.map(([k, n]) => `<span>${esc(k)} <small>×${n}</small></span>`).join('') : '<small>Tidak ada</small>'}</div>`;
+  }
+
+  function tampil(hasil) {
+    const h = $('hasil'); h.style.display = 'block';
+    const nGagal = hasil.filter(x => x.gagal).length;
+    h.innerHTML = `<h2>Hasil: ${hasil.length - nGagal} dari ${hasil.length} naskah berhasil</h2>
+      <p style="margin:4px 0 12px;color:var(--mut)">Kalau ada istilah yang salah dimiringkan, tulis di kotak “jangan dimiringkan”, lalu format ulang. Setelah dibuka di Word, pilih “Ya” saat diminta memperbarui kolom agar daftar isi terisi.</p>
+      ${hasil.map(x => {
+        if (x.gagal) return `<div class="file"><b>${esc(x.nama)}</b><p class="gagal">Gagal diproses: ${esc(x.gagal)}. Pastikan file bisa dibuka di Word.</p></div>`;
+        const u = URL.createObjectURL(x.out); urls.push(u);
+        return `<details class="file"${hasil.length === 1 ? ' open' : ''}><summary><b>${esc(x.nama)}</b>
+          ${x.lap.peringatan.length ? `<span class="warn" style="margin:0">${x.lap.peringatan.length} perlu dicek</span>` : ''}
+          <a class="btn" href="${u}" download="${esc(x.nama)}">Unduh</a></summary>${laporan(x.lap)}</details>`;
+      }).join('')}`;
     h.scrollIntoView({ behavior: 'smooth' });
   }
 }
